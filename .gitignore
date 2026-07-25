@@ -1,2 +1,17 @@
 .DS_Store
 node_modules/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+build/
+dist/
+
+# uv (lockfile is committed intentionally; keep the cache out)
+.uv/

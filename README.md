@@ -45,6 +45,51 @@ Your agent now designs the work as a graph — before it wanders off in a loop.
 
 ---
 
+## Not just docs — a running harness
+
+The 10 docs are the *why*. `src/graph_harness/` is the *how*: a small,
+**zero-dependency** (stdlib-only) reference implementation of the paper's
+formalism. An immutable plan (a DAG of nodes), a ready-set scheduler that
+dispatches every eligible node at once, a bounded recovery ladder, typed shared
+state, and an append-only replayable trace.
+
+```python
+from graph_harness import Plan, NodeConfig, Executor, Result, contracts
+
+def fetch(ctx): return Result(ok=True, output=[1, 2, 3])
+def total(ctx): return Result(ok=True, output=sum(ctx.output_of("fetch")))
+
+plan = Plan(
+    id="demo",
+    nodes={
+        "fetch": NodeConfig("fetch", fetch, contract=contracts.non_empty()),
+        "total": NodeConfig("total", total),
+    },
+    edges=(("fetch", "total"),),          # fetch ──▶ total
+)
+
+report = Executor().run(plan)
+print(report.summary())                   # executed: 2/2  status: COMPLETE
+print(report.context.output_of("total"))  # 6
+print(report.trace.replay())              # every state transition, replayable
+```
+
+Run the two worked examples — a fan-out/join pipeline and the full recovery
+ladder — and the tests:
+
+```bash
+git clone https://github.com/Graite0x/graph-harness && cd graph-harness
+python examples/01_research_pipeline.py   # three searches run in parallel — from the graph, not threads
+python examples/02_bounded_recovery.py    # retry → patch → replan, live
+python -m pytest -q                        # 19 tests, ~0.1s
+```
+
+The paper-to-code map is in [`THEORY.md`](THEORY.md): every construct — the
+tuple `E=(S,U,P,O,∆)`, the ready set `U(S)`, the plan `Π`, the escalation
+invariant — points at the exact function that implements it.
+
+---
+
 ## The 10 docs
 
 | # | Doc | The one-liner |
@@ -73,5 +118,7 @@ Grounded in the scheduler-theoretic paper [*From Agent Loops to Structured Graph
 - `CLAUDE.md` — entrypoint for Claude Code
 - `AGENTS.md` — cross-agent contract
 - `docs/` — the 10 principles
+- `src/graph_harness/` — the runnable reference implementation (stdlib only)
+- `examples/`, `tests/`, `THEORY.md` — worked runs, 19 tests, paper-to-code map
 
 MIT. Fork it, wire it into your harness, stop looping.
