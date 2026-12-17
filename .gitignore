@@ -15,3 +15,7 @@ dist/
 
 # uv (lockfile is committed intentionally; keep the cache out)
 .uv/
+
+# Local durable review example
+/review.sqlite
+/review.sqlite-*

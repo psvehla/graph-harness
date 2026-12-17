@@ -13,6 +13,19 @@ BACKENDS = [Executor]
 if find_spec("langgraph") is not None:
     from graph_harness.langgraph_executor import LangGraphExecutor
     BACKENDS.append(LangGraphExecutor)
+    if find_spec("langgraph.checkpoint.sqlite") is not None:
+        from langgraph.checkpoint.sqlite import SqliteSaver
+
+        class SQLiteThread(LangGraphExecutor):
+            """Adapt a fresh checkpointed thread to the existing run tests."""
+
+            def run(self, plan, context=None):
+                with SqliteSaver.from_conn_string(":memory:") as saver:
+                    checkpoint = self.thread(plan, "test", saver).start(context)
+                    assert checkpoint.finished
+                    return checkpoint.report
+
+        BACKENDS.append(SQLiteThread)
 
 
 @pytest.fixture(params=BACKENDS, ids=lambda cls: cls.__name__)

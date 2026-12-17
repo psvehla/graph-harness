@@ -104,12 +104,78 @@ The compiled control graph schedules ready tasks, fans them out with
 `Send`, then joins their results at a verifier before scheduling more work
 or replanning. The task DAG lives in run state, so a replanner can replace
 it without recompiling the control graph. Both executors share the contract
-checks, recovery ladder and external-action policy. Both keep state in memory.
-Trace replay displays recorded events. It cannot resume an interrupted run.
+checks, recovery ladder and external-action policy. Calling `run()` keeps state in memory.
+Use `thread()` for persistence and interrupts.
 
 Run `uv run --locked --extra dev --extra langgraph pytest -q` to exercise
 both executors. The suite compares exact traces for sequential runs.
 Parallel tasks can finish in different orders across runs.
+
+### Durable execution and human review
+
+Try the [review example](examples/03_durable_review.py) in separate processes.
+Run from the same directory each time so all three use the same SQLite file.
+
+```bash
+uv run --extra langgraph python examples/03_durable_review.py start
+uv run --extra langgraph python examples/03_durable_review.py status
+uv run --extra langgraph python examples/03_durable_review.py approve
+```
+
+Use `reject` to record a negative decision. Use a new `--thread` ID for a new
+run. After a crash, use `resume` if no review is pending.
+
+To persist the quickstart plan, supply a synchronous LangGraph checkpointer.
+Keep the saver open while using the thread.
+
+```python
+from langgraph.checkpoint.sqlite import SqliteSaver
+from graph_harness.langgraph_executor import LangGraphExecutor
+
+with SqliteSaver.from_conn_string("runs.sqlite") as saver:
+    thread = LangGraphExecutor().thread(plan, "demo-1", saver, revision="1")
+    checkpoint = thread.start()  # optionally pass an initial ExecContext
+    print(checkpoint.report.summary())
+```
+
+On restart, recreate the executor, plan and thread with the same database,
+thread ID and code revision. Use one active driver per thread. Each control
+graph superstep uses synchronous checkpointing.
+
+- `thread.status()` reads the latest report, checkpoint ID, pending steps and
+  interrupts. `thread.history()` yields saved checkpoints newest first.
+- `thread.resume()` continues after a crash or static breakpoint. A finished
+  run returns its existing checkpoint. Check `report.completed` for success.
+- Inside an action, call `from langgraph.types import interrupt` and use
+  `answer = interrupt({"question": "Approve?"})`. Respond with
+  `thread.resume(True)` or `thread.resume(False)`. For parallel requests use
+  `thread.resume({i.id: responses[i.id] for i in checkpoint.interrupts})`.
+  The action decides what each answer means. Keep interrupt order stable.
+- Pass `interrupt_before=["execute"]` or `interrupt_after=["verify"]` to
+  `thread()` for static breakpoints. Available phases are `schedule`, `execute`,
+  `verify` and `replan`. Use `on_event=print` to stream new trace events.
+  Treat callbacks as observations that may repeat after failures.
+
+#### Recovery boundaries
+
+Checkpoints contain run data. Supply the same application code on restart.
+The harness checks plan structure and policy. Bump `revision` when changing
+actions, contracts or patch logic. For replanning, persist each new plan's
+definition and pass `plan_resolver=lambda plan_id, version: ...` returning
+the corresponding unpatched `Plan`. Keep patch transforms deterministic
+and free of side effects because they can run again during restoration.
+
+Use JSON-compatible values with string keys for durable context, outputs,
+interrupts and answers. Each parallel worker reads a snapshot. Write via
+`ctx.put()` with independent keys. Writes merge at verification and appear
+in `checkpoint.report.context`. Protect the SQLite file like the underlying
+data and plan for history growth, since checkpoints include the full trace.
+
+An interrupted action restarts from its beginning. A crash can also repeat
+an in-flight action. Give external writes stable idempotency keys and put
+approval before the write. Serializing external actions alone cannot prevent
+duplicate effects. Ordinary action exceptions follow the harness recovery
+ladder. A process exit or infrastructure error can be resumed from disk.
 
 ---
 
