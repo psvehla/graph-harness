@@ -121,36 +121,8 @@ class Executor:
             results = self._dispatch(plan, batch, state, trace, ctx)
 
             # 3. Fold results; hand failures to the recovery layer.
-            need_replan_node = None
-            for v, res in results.items():
-                cfg = plan.nodes[v]
-                contract_ok = res.ok and (cfg.contract is None or cfg.contract(res.output))
-                if contract_ok:
-                    ctx.outputs[v] = res.output
-                    state[v] = NodeState.EXECUTED
-                    trace.record(plan_version=plan.version, node=v,
-                                 frm=NodeState.RUNNING, to=NodeState.EXECUTED,
-                                 outcome=Outcome.SUCCESS)
-                else:
-                    reason = res.error or "contract violation"
-                    state[v] = NodeState.FAILED
-                    trace.record(plan_version=plan.version, node=v,
-                                 frm=NodeState.RUNNING, to=NodeState.FAILED,
-                                 outcome=Outcome.FAILURE, reason=reason)
-                    action = recovery.decide(v)
-                    if action in (RecoveryAction.RETRY, RecoveryAction.PATCH):
-                        if action is RecoveryAction.PATCH:
-                            plan = _with_patched_node(plan, v, recovery.patched_config(v))
-                        # Back to READY: the node re-enters the frontier next tick.
-                        state[v] = NodeState.READY
-                        trace.record(plan_version=plan.version, node=v,
-                                     frm=NodeState.FAILED, to=NodeState.READY,
-                                     recovery=action)
-                    else:  # REPLAN
-                        need_replan_node = v
-                        trace.record(plan_version=plan.version, node=v,
-                                     frm=NodeState.FAILED, to=NodeState.FAILED,
-                                     recovery=RecoveryAction.REPLAN)
+            plan, need_replan_node = _verify_batch(
+                plan, results, state, trace, ctx, recovery)
 
             if need_replan_node is not None:
                 plan, state, recovery, replans, ok = self._try_replan(
@@ -181,10 +153,7 @@ class Executor:
         return list(frontier)
 
     def _dispatch(self, plan, batch, state, trace, ctx) -> Dict[str, Result]:
-        for v in batch:
-            state[v] = NodeState.RUNNING
-            trace.record(plan_version=plan.version, node=v,
-                         frm=NodeState.READY, to=NodeState.RUNNING)
+        _mark_running(plan, batch, state, trace)
         results: Dict[str, Result] = {}
         if len(batch) == 1:
             v = batch[0]
@@ -215,6 +184,51 @@ class Executor:
                      frm=NodeState.FAILED, to=NodeState.PENDING,
                      recovery=RecoveryAction.REPLAN, reason=reason)
         return new_plan, new_state, RecoveryLayer(dict(new_plan.nodes)), replans, True
+
+
+def _mark_running(plan, batch, state, trace):
+    for v in batch:
+        state[v] = NodeState.RUNNING
+        trace.record(plan_version=plan.version, node=v,
+                     frm=NodeState.READY, to=NodeState.RUNNING)
+
+
+def _verify_batch(plan: Plan, results: Dict[str, Result], state: Dict[str, NodeState],
+                  trace: Trace, ctx: ExecContext,
+                  recovery: RecoveryLayer) -> tuple[Plan, Optional[str]]:
+    """Commit verified outputs and apply local recovery in completion order."""
+    need_replan_node = None
+    for v, res in results.items():
+        cfg = plan.nodes[v]
+        contract_ok = res.ok and (cfg.contract is None or cfg.contract(res.output))
+        if contract_ok:
+            ctx.outputs[v] = res.output
+            state[v] = NodeState.EXECUTED
+            trace.record(plan_version=plan.version, node=v,
+                         frm=NodeState.RUNNING, to=NodeState.EXECUTED,
+                         outcome=Outcome.SUCCESS)
+        else:
+            reason = res.error or "contract violation"
+            state[v] = NodeState.FAILED
+            trace.record(plan_version=plan.version, node=v,
+                         frm=NodeState.RUNNING, to=NodeState.FAILED,
+                         outcome=Outcome.FAILURE, reason=reason)
+            action = recovery.decide(v)
+            if action in (RecoveryAction.RETRY, RecoveryAction.PATCH):
+                if action is RecoveryAction.PATCH:
+                    plan = _with_patched_node(plan, v, recovery.patched_config(v))
+                # Back to READY: the node re-enters the frontier next tick.
+                state[v] = NodeState.READY
+                trace.record(plan_version=plan.version, node=v,
+                             frm=NodeState.FAILED, to=NodeState.READY,
+                             recovery=action)
+            else:  # REPLAN
+                need_replan_node = v
+                trace.record(plan_version=plan.version, node=v,
+                             frm=NodeState.FAILED, to=NodeState.FAILED,
+                             recovery=RecoveryAction.REPLAN)
+
+    return plan, need_replan_node
 
 
 def plan_is_complete(plan: Plan, state) -> bool:

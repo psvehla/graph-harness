@@ -81,12 +81,35 @@ ladder — and the tests:
 git clone https://github.com/Graite0x/graph-harness && cd graph-harness
 python examples/01_research_pipeline.py   # three searches run in parallel — from the graph, not threads
 python examples/02_bounded_recovery.py    # retry → patch → replan, live
-python -m pytest -q                        # 19 tests, ~0.1s
+python -m pytest -q
 ```
 
 The paper-to-code map is in [`THEORY.md`](THEORY.md): every construct — the
 tuple `E=(S,U,P,O,∆)`, the ready set `U(S)`, the plan `Π`, the escalation
 invariant — points at the exact function that implements it.
+
+### Optional LangGraph executor
+
+On Python 3.10+, install with `python -m pip install -e ".[langgraph]"`.
+Use the same plan, constructor options, context and report as above.
+
+```python
+from graph_harness.langgraph_executor import LangGraphExecutor
+
+report = LangGraphExecutor().run(plan)
+print(report.trace.replay())
+```
+
+The compiled control graph schedules ready tasks, fans them out with
+`Send`, then joins their results at a verifier before scheduling more work
+or replanning. The task DAG lives in run state, so a replanner can replace
+it without recompiling the control graph. Both executors share the contract
+checks, recovery ladder and external-action policy. Both keep state in memory.
+Trace replay displays recorded events. It cannot resume an interrupted run.
+
+Run `uv run --locked --extra dev --extra langgraph pytest -q` to exercise
+both executors. The suite compares exact traces for sequential runs.
+Parallel tasks can finish in different orders across runs.
 
 ---
 
