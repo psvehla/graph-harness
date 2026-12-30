@@ -37,7 +37,7 @@ flowchart LR
 ## 30-second quickstart
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Graite0x/graph-harness/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/psvehla/graph-harness/main/install.sh | bash
 # drops the 10 docs into ./.graph-harness and wires one line into your CLAUDE.md
 ```
 
@@ -78,7 +78,7 @@ Run the two worked examples — a fan-out/join pipeline and the full recovery
 ladder — and the tests:
 
 ```bash
-git clone https://github.com/Graite0x/graph-harness && cd graph-harness
+git clone https://github.com/psvehla/graph-harness && cd graph-harness
 python examples/01_research_pipeline.py   # three searches run in parallel — from the graph, not threads
 python examples/02_bounded_recovery.py    # retry → patch → replan, live
 python -m pytest -q
