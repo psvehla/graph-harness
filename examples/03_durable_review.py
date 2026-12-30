@@ -17,16 +17,20 @@ def review(ctx):
     return Result(True, "approved" if decision is True else "rejected")
 
 
+def build_plan():
+    return Plan("review", {
+        "draft": NodeConfig("draft", draft, contract=contracts.non_empty()),
+        "review": NodeConfig("review", review, contract=lambda x: x in ("approved", "rejected")),
+    }, (("draft", "review"),))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=["start", "status", "resume", "approve", "reject"])
     parser.add_argument("--db", default="review.sqlite")
     parser.add_argument("--thread", default="review-1")
     args = parser.parse_args()
-    plan = Plan("review", {
-        "draft": NodeConfig("draft", draft, contract=contracts.non_empty()),
-        "review": NodeConfig("review", review, contract=lambda x: x in ("approved", "rejected")),
-    }, (("draft", "review"),))
+    plan = build_plan()
 
     with SqliteSaver.from_conn_string(args.db) as saver:
         thread = LangGraphExecutor().thread(plan, args.thread, saver, on_event=print)

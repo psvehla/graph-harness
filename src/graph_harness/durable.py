@@ -135,7 +135,7 @@ class DurableThread:
     def __init__(self, executor, plan: Plan, thread_id: str, checkpointer: BaseCheckpointSaver,
                  *, revision: str = "1", plan_resolver: Optional[Callable[[str, int], Plan]] = None,
                  on_event: Optional[Callable[[Event], None]] = None,
-                 interrupt_before=(), interrupt_after=()):
+                 callbacks=None, interrupt_before=(), interrupt_after=()):
         if not thread_id or not isinstance(thread_id, str) or not checkpointer:
             raise ValueError("A nonempty thread ID and checkpointer are required")
         self._plan = plan
@@ -146,6 +146,9 @@ class DurableThread:
                                              interrupt_before=list(interrupt_before),
                                              interrupt_after=list(interrupt_after))
         self._config = {**self._workflow.config(), "configurable": {"thread_id": thread_id}}
+
+        if callbacks is not None:
+            self._config["callbacks"] = callbacks
 
     def _checkpoint(self, snapshot):
         report = self._workflow.unpack(snapshot.values["run"]).report

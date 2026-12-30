@@ -29,13 +29,14 @@ from graph_harness import Plan, NodeConfig, Executor, Result
 class Flaky:
     """Fails until it has been called `succeed_after` times AND the timeout has
     been bumped by a Level-2 patch. Forces the ladder to climb all the way."""
-    def __init__(self):
+    def __init__(self, patch_fixes_it=PATCH_FIXES_IT):
+        self.patch_fixes_it = patch_fixes_it
         self.calls = 0
 
     def __call__(self, ctx):
         self.calls += 1
         timeout = ctx.get("timeout", 1)
-        need = 5 if PATCH_FIXES_IT else 999   # if the patch can't reach `need`, we replan
+        need = 5 if self.patch_fixes_it else 999   # if the patch can't reach `need`, we replan
         if timeout < need:
             return Result(ok=False, error=f"timeout={timeout}s too short (call {self.calls})")
         return Result(ok=True, output=f"succeeded on call {self.calls} with timeout={timeout}")
@@ -51,11 +52,11 @@ def bump_timeout(cfg):
                       side_effect=cfg.side_effect, contract=cfg.contract, patch=cfg.patch)
 
 
-def build_plan():
+def build_plan(patch_fixes_it=PATCH_FIXES_IT):
     return Plan(
         id="recovery-demo",
         nodes={
-            "flaky": NodeConfig("flaky", Flaky(), retry_limit=2, patch=bump_timeout),
+            "flaky": NodeConfig("flaky", Flaky(patch_fixes_it), retry_limit=2, patch=bump_timeout),
         },
         edges=(),
     )

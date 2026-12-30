@@ -88,9 +88,30 @@ The paper-to-code map is in [`THEORY.md`](THEORY.md): every construct — the
 tuple `E=(S,U,P,O,∆)`, the ready set `U(S)`, the plan `Π`, the escalation
 invariant — points at the exact function that implements it.
 
-[Explore the interactive agent flows](docs/agent-flows.html) by opening the
-HTML file locally in a browser. Select a node to see its incoming and outgoing
-routes, or step through a control graph or example plan.
+### Watch LangGraph run the examples
+
+From the repository root with Python 3.10 or later, start the local viewer.
+
+```bash
+uv run --extra langgraph python -m examples.live_flows
+```
+
+Open [Agent flows](http://127.0.0.1:8765/), choose an example and click
+**Run example**. Switch between the task diagram and **Control graph** during
+a run. Blue highlights mark active work, green marks completed work, and the
+trace shows the actual LangGraph callbacks and verifier decisions.
+
+- **Research** runs three simulated searches concurrently.
+- **Recovery** lets you try a successful patch or force a replan.
+- **Human review** pauses for approval or rejection. Keep the page open to
+  answer. The viewer keeps its review database in a temporary directory
+  until you stop the server with Ctrl+C.
+- **Guided** and **Slow** add a delay at each phase start. Choose **Native
+  speed** for unpaced execution. Very fast steps may finish between frames.
+
+The server listens only on 127.0.0.1. Use `--port` to select a different port.
+Opening [the HTML file](docs/agent-flows.html) directly provides offline
+walkthroughs without running Python.
 
 ### Optional LangGraph executor
 

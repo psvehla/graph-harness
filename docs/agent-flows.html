@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-live="off">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -43,6 +43,44 @@ nav button{padding:8px 2px;font-size:13px}
 #zoom{display:block;color:var(--teal);font-size:13px;font-weight:600;padding:5px 9px;border:1px solid var(--line);background:white;border-radius:6px}
 .graph.zoomed{min-width:850px}
 }
+[hidden],[data-live=off] #runner,[data-live=on] #offline,.watching #detail,.watching .tools,.watching .legend{display:none!important}
+#offline{font-size:13px;margin:14px 0;color:var(--muted)}
+#runner,.answers,#liveLegend{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#runner{margin:18px 0 0;padding:12px 16px;border:1px solid var(--line);background:white;border-radius:12px}
+#runner button,.answers button{font-size:14px;font-weight:600;border:1px solid var(--line);padding:8px 14px;border-radius:8px}
+#runner #run,.answers #approve{color:white;background:var(--teal);border-color:var(--teal)}
+#runner #run:hover,.answers #approve:hover{background:#005f55}
+#runner label{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--muted)}
+#status{font-size:13px;font-weight:600;margin-left:auto;color:var(--teal)}
+#feed{min-width:0;gap:10px}#feed h2{font-size:20px}
+#events{height:280px;overflow:auto;font:12px/1.6 ui-monospace,monospace;border-block:1px solid var(--line);padding:7px 0}
+#events div{display:flex;gap:9px;padding:3px 0;overflow-wrap:anywhere}
+#events time{color:#738294;flex:none}
+#events div:last-child{font-weight:650;color:var(--teal)}
+#result{font-size:14px;overflow-wrap:anywhere}
+#liveLegend{font-size:12px;color:var(--muted)}
+#liveLegend b{color:#175ac0}#liveLegend span{color:var(--teal)}
+.watching .edge:not(.used):not(.lit) path{opacity:.28}
+.watching .edge.used path{stroke:#058778;stroke-width:3}
+.watching .edge.lit path{stroke:#215dd3;stroke-width:4.5;stroke-dasharray:10 5;animation:flow .65s linear infinite}
+.watching .node.complete .box{stroke:#12917d;stroke-width:3}
+.watching .node.complete .box[rx="12"]{fill:#e2f8ef}
+.watching .node.lit .box{stroke:#2563db;stroke-width:3;filter:drop-shadow(0 0 6px #438cf37a)}
+.watching .node.lit .box[rx="12"]{fill:#e2eeff}
+.watching .node.failed .box{stroke:#c34d29;stroke-width:3;fill:#ffefeb}
+.watching .node.waiting .box{fill:#fff1d3;stroke:#b75e14;stroke-width:3}
+#liveSummary{border-top:1px solid var(--line);background:white;padding:15px 20px;font-size:14px;color:var(--muted)}
+#liveSummary b{color:var(--ink);padding-right:8px}
+@keyframes flow{to{stroke-dashoffset:-30}}
+@media(prefers-reduced-motion:reduce){.watching .edge.lit path{animation:none}}
+@media(max-width:720px){#runner{padding:10px}#runner label{width:100%;justify-content:space-between}#runner select{width:70%}#events{height:170px}#status{margin-left:0}}
+@media(min-width:1051px) and (max-height:900px){
+ .bar{height:44px}h1{margin:12px 0 4px;font-size:30px}
+ #runner,nav{margin-top:9px}#runner{padding:6px 12px}
+ .watching .graph{max-height:calc(100vh - 355px);min-height:350px}
+ .watching .row,.watching #liveSummary{padding:10px 14px}
+ #events{height:clamp(160px,26vh,280px)}
+}
 </style>
 </head>
 <body>
@@ -50,15 +88,30 @@ nav button{padding:8px 2px;font-size:13px}
 <main>
 <h1>Agent flows</h1>
 <p id="intro"></p>
+<p id="offline">For live runs, start <code>uv run --extra langgraph python -m examples.live_flows</code> and open <a href="http://127.0.0.1:8765/">the local viewer</a>.</p>
+<div id="runner">
+<label>Example <select id="example"><option value="research">Research pipeline</option><option value="patch">Recovery · patch</option><option value="fallback">Recovery · replan</option><option value="review">Human review</option></select></label>
+<label>Pace <select id="pace"><option value="normal">Guided · 380 ms</option><option value="slow">Slow · 850 ms</option><option value="native">Native speed</option></select></label>
+<button id="run">▶ Run example</button><button hidden id="leave">Walkthrough</button>
+<span id="status" role="status">Ready to run</span>
+</div>
 <nav aria-label="Flow diagrams"></nav>
 <section class="board">
 <div class="canvas">
-<div class="row"><div class="legend"><span><i></i>Execution</span><span><i class="alt"></i>Recovery or pause</span><span><i class="exit"></i>Exit</span></div><span class="count"></span><button id="zoom" aria-pressed="false">Zoom in +</button></div>
+<div class="row"><div id="liveLegend" hidden><b>● Active</b><span>✓ Completed</span> Select a node for details</div><div class="legend"><span><i></i>Execution</span><span><i class="alt"></i>Recovery or pause</span><span><i class="exit"></i>Exit</span></div><span class="count"></span><button id="zoom" aria-pressed="false">Zoom in +</button></div>
 <div class="scroll"><svg class="graph" id="map" viewBox="0 0 900 475" aria-label="Interactive agent flow diagram"></svg></div>
+<div id="liveSummary" hidden></div>
 <div class="tools"><div class="buttons"><span class="eyebrow">Walkthrough</span><select aria-label="Choose an example path"></select></div>
 <div class="buttons"><button id="prev" aria-label="Previous step">←</button><small id="progress"></small><button id="next" class="primary">Next step →</button><button id="reset">Reset</button></div>
 <div id="caption" aria-live="polite"></div></div>
 </div>
+<aside id="feed" hidden>
+<div class="eyebrow">LangGraph · Live trace</div>
+<h2 id="phase"></h2><p id="result" aria-live="polite"></p>
+<div class="answers" hidden><button id="approve">Approve</button><button id="reject">Reject</button></div>
+<div id="events" tabindex="0" aria-label="Execution events"></div>
+<details><summary>Run outputs</summary><pre id="outputs" style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px"></pre></details>
+</aside>
 <aside id="detail" aria-live="polite"></aside>
 </section>
 <footer><b id="noteTitle"></b><span id="note"></span></footer>
@@ -128,10 +181,10 @@ nodes:{
 edges:[['draft','review','Draft ready','M206 167H361',284,154],['review','wait','Interrupt','M413 207V336',355,277,1],['wait','review','Resume','M485 336V207',538,277,1],['review','yes','True','M537 153H600Q616 153 616 137V104Q616 88 632 88H693',656,77,2],['review','no','False','M537 181H600Q616 181 616 197V247Q616 263 632 263H693',656,252,2]],
 paths:{'Approve':'draft review wait review yes','Reject':'draft review wait review no'}}
 ];
-const colors=['#168478','#b75e14','#687e92'],svg=$('#map'),select=$('select');
+const colors=['#168478','#b75e14','#687e92'],svg=$('#map'),select=$('.tools select');
 let flow,active,path,step;
 function node(id,[x,y,title,sub,icon]){
- const chosen=active===id,terminal=!sub,amber=['replan','warn','patch','pause'].includes(icon);
+ const chosen=!live&&active===id,terminal=!sub,amber=['replan','warn','patch','pause'].includes(icon);
  const c=amber?colors[1]:colors[0],light=amber?'#fff0df':'#dff4ee';
  return `<g class="node" role="button" tabindex="0" aria-label="${title}" aria-pressed="${chosen}" data-id="${id}" transform="translate(${x} ${y})">
  ${terminal?`<rect class="box" x="-46" y="-24" width="92" height="48" rx="24" fill="#203447" stroke="${chosen?'#46c8b2':'#203447'}" stroke-width="${chosen?5:1}"/><text text-anchor="middle" fill="white" y="6">${title}</text>`:
@@ -143,13 +196,13 @@ function node(id,[x,y,title,sub,icon]){
 function edge([from,to,label,d,x,y,type=0,tag=label]){
  const current=step>0&&path[step-1]===from&&path[step]===to;
  const color=colors[type];
- return `<g class="edge"><title>${flow.nodes[from][2]} → ${flow.nodes[to][2]} · ${label}</title>
+ return `<g class="edge" data-edge="${from}-${to}"><title>${flow.nodes[from][2]} → ${flow.nodes[to][2]} · ${label}</title>
  ${current?`<path d="${d}" fill="none" stroke="${color}" stroke-width="10" opacity=".14"/>`:''}
  <path d="${d}" fill="none" stroke="${color}" stroke-width="${current?3.4:2}" stroke-dasharray="${type===1?'6 4':'none'}" marker-end="url(#arrow${type})"/>
  ${x&&tag?`<text x="${x}" y="${y}" fill="${color}" text-anchor="middle">${tag}</text>`:''}</g>`;
 }
 function render(){
- centerNode();
+ if(!live)centerNode();
  const n=flow.nodes[active],routes=flow.edges.filter(e=>e[0]===active),prev=flow.edges.filter(e=>e[1]===active);
  svg.innerHTML='<defs>'+colors.map((c,i)=>`<marker id="arrow${i}" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5 0 10Z" fill="${c}"/></marker>`).join('')+'</defs>'+flow.edges.map(edge).join('')+Object.entries(flow.nodes).map(([k,v])=>node(k,v)).join('');
  const list=(edges,i)=>edges.map(e=>`<button class="route" data-id="${e[i]}"><span>${e[2]}</span><strong>${i?'':'← '}${flow.nodes[e[i]][2]}${i?' →':''}</strong></button>`).join('');
@@ -157,6 +210,7 @@ function render(){
  <div class="routes"><div class="eyebrow">Outgoing · ${routes.length}</div>${list(routes,1)||'<p>End of this flow</p>'}</div>
  ${prev.length?`<div class="routes"><div class="eyebrow">Incoming · ${prev.length}</div>${list(prev,0)}</div>`:''}
  <div class="source"><a href="../${flow.file}">${flow.file.split('/').pop()} ↗</a></div>`;
+ if(live)paint();
  $('#prev').disabled=step<=0;
  $('#next').textContent=step===path.length-1?'Restart ↺':step<0?'Start →':'Next step →';
  $('#progress').textContent=`${step+1} / ${path.length}`;
@@ -175,10 +229,12 @@ $('#zoom').onclick=()=>{
 };
 function reset(){path=flow.paths[select.value].split(' ');step=-1;active=flow.focus;render()}
 function show(i){
+ if(!live&&i)$('#example').value=i===1?'research':i===2?'patch':'review';
  flow=flows[i]; $('#intro').textContent=flow.intro;
  $('nav').innerHTML=flows.map((f,k)=>`<button data-index="${k}" aria-pressed="${k===i}">${f.title}</button>`).join('');
  $('.count').textContent=Object.keys(flow.nodes).length+' vertices · '+flow.edges.length+' edges';
  select.innerHTML=Object.keys(flow.paths).map(p=>`<option>${p}</option>`).join('');
+ if(live)document.querySelectorAll('nav button').forEach((b,k)=>b.disabled=k!==0&&k!==live.view);
  $('#noteTitle').textContent=flow.note[0];$('#note').textContent=flow.note[1];reset();
 }
 function move(by){step=(step+by)%path.length;active=path[step];render()}
@@ -186,11 +242,172 @@ $('#next').onclick=()=>move(1);$('#prev').onclick=()=>move(-1);$('#reset').oncli
 $('nav').onclick=e=>{if(e.target.dataset.index!==undefined){show(+e.target.dataset.index);$('nav [aria-pressed=true]').focus()}};
 function inspect(e){
  const target=e.target.closest('[data-id]');if(!target)return;
- active=target.dataset.id;step=-1;render();
+ active=target.dataset.id;step=-1;render();if(live)centerNode();
  if(e.type==='keydown'||e.detail===0)svg.querySelector('[data-id="'+active+'"]').focus();
 }
 $('.board').addEventListener('click',inspect);
 svg.addEventListener('keydown',e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();inspect(e)}});
+// Live highlights only advance on server events. Walkthrough paths stay independent.
+let live=null;
+const views={research:1,patch:2,fallback:2,review:3};
+function layer(){return {now:[],arrows:[],used:new Set(),done:new Set(),failed:new Set()}}
+function light(layer,ids,arrows){
+ layer.now=ids;
+ layer.arrows=arrows;
+ arrows.forEach(a=>layer.used.add(a));
+}
+function paint(){
+ const l=flow===flows[0]?live.control:live.tasks;
+ for(const el of svg.querySelectorAll('.node')){
+  const id=el.dataset.id;
+  el.classList.toggle('lit',l.now.includes(id));
+  el.classList.toggle('complete',l.done.has(id));
+  el.classList.toggle('failed',l.failed.has(id));
+  el.classList.toggle('waiting',id==='wait'&&!!live.pending);
+ }
+ for(const el of svg.querySelectorAll('.edge')){
+  el.classList.toggle('lit',l.arrows.includes(el.dataset.edge));
+  el.classList.toggle('used',l.used.has(el.dataset.edge));
+ }
+ const n=flow.nodes[active];
+ $('#liveSummary').replaceChildren();
+ const label=document.createElement('b');label.textContent=n[2];
+ $('#liveSummary').append(label,' ',n[6]);
+}
+function logEvent(e,message){
+ const line=document.createElement('div'),stamp=document.createElement('time');
+ stamp.textContent=e.seconds.toFixed(2)+'s';
+ line.append(stamp,message);
+ const list=$('#events');list.append(line);list.scrollTop=list.scrollHeight;
+}
+function control(id){
+ const c=live.control,from=c.now[0];
+ if(from===id)return;
+ if(from)c.done.add(from);
+ light(c,[id],from?[from+'-'+id]:[]);
+}
+function taskId(name){return name==='synthesize'?'synth':name.replace('search_','')}
+function taskPhase(task){
+ const t=live.tasks;
+ if(live.view===2){
+  const id=live.version>1?'fallback':live.patched?'patch':'flaky';
+  t.failed.delete(id);
+  if(t.now[0]!==id)light(t,[id],t.now.length?[t.now[0]+'-'+id]:[]);
+ }else{
+  const id=taskId(task);
+  const ids=[...new Set([...t.now,id])];
+  const arrows=flows[live.view].edges.filter(([from,to])=>ids.includes(to)&&
+    (t.done.has(from)||from==='wait'&&live.resuming)).map(([from,to])=>from+'-'+to);
+  if(live.resuming)light(t,[id],['wait-review']);
+  else light(t,ids,arrows);
+ }
+}
+function updateLive(e){
+ const t=live.tasks;
+ if(e.kind==='phase'){
+  control(e.phase);
+  $('#phase').textContent=flows[0].nodes[e.phase][2];
+  if(e.task)taskPhase(e.task);
+  logEvent(e,e.phase+(e.task?' · '+e.task:''));
+ }else if(e.kind==='transition'){
+  live.version=e.version;
+  const id=live.view===2?t.now[0]:taskId(e.task);
+  if(e.state==='executed'){
+   t.done.add(id);
+   light(t,t.now.filter(n=>n!==id),[]);
+  }
+  if(e.state==='failed'&&!e.recovery)t.failed.add(id);
+  if(e.recovery&&e.state!=='pending'){
+   if(e.recovery==='patch')live.patched=true;
+   light(t,[e.recovery],[id+'-'+e.recovery]);
+  }
+  if(e.state!=='running')logEvent(e,'v'+e.version+' · '+e.task+' '+(e.recovery||e.state)+(e.reason?' · '+e.reason:''));
+ }else if(e.kind==='paused'){
+  live.pending=e.run_id;
+  light(t,['wait'],['review-wait']);
+  $('#phase').textContent='Waiting for review';
+  $('#result').textContent=e.request.draft+' · '+e.request.question;
+  $('.answers').hidden=false;
+  $('#status').textContent='Paused';
+  logEvent(e,'Interrupt · checkpoint saved');
+ }else if(e.kind==='finished'){
+  control('end');
+  live.control.done.add('end');
+  light(live.control,[],[]);
+  const out=e.outputs;
+  if(live.view===2&&e.completed){
+   t.done.add('done');t.used.add(e.version>1?'fallback-done':'patch-done');
+  }
+  if(live.view===3&&e.completed){
+   const decision=out.review==='approved'?'yes':'no';
+   t.done.add(decision);t.used.add('review-'+decision);
+  }
+  $('#status').textContent=e.completed?'Completed':'Incomplete';
+  $('#phase').textContent=$('#status').textContent+' · v'+e.version;
+  $('#result').textContent=out.verify?'Verified '+out.verify.n+' hits across three sources.':out.review?'Review decision · '+out.review:out.flaky||'See the trace for details.';
+  $('#outputs').textContent=JSON.stringify(out,null,2);
+  logEvent(e,$('#status').textContent+' · '+e.replans+' replans');
+ }else if(e.kind==='error')throw Error(e.message);
+ const current=flow===flows[0]?live.control:t;
+ if(current.now.length&&current.now[0]!==active){active=current.now[0];centerNode()}
+ paint();
+}
+function toggleViewer(enabled){
+ $('.board').classList.toggle('watching',enabled);
+ for(const item of ['#feed','#liveSummary','#liveLegend','#leave'])$(item).hidden=!enabled;
+ $('.answers').hidden=true;
+}
+function lockControls(busy){
+ for(const item of ['#run','#example','#pace'])$(item).disabled=busy||!!live?.pending;
+ $('#leave').disabled=busy;
+}
+async function runLive(answer){
+ const example=$('#example').value,pace=$('#pace').value;
+ let url='/run/'+example+'/'+pace;
+ if(answer){
+  url+='/'+live.pending+'/'+answer;
+  live.pending=null;live.resuming=true;
+  $('.answers').hidden=true;
+  $('#result').textContent='Resuming the saved review…';
+ }else{
+  live={view:views[example],tasks:layer(),control:layer(),version:1};
+  control('start');
+  toggleViewer(true);show(live.view);
+  $('#events').replaceChildren();$('#outputs').textContent='';
+  $('#result').textContent='Switch to Control graph to follow the runtime.';
+  $('#phase').textContent='Starting…';
+ }
+ $('#status').textContent='● Running';
+ lockControls(true);
+ try{
+  const response=await fetch(url,{method:'POST',headers:{'X-Graph-Harness':'run'}});
+  if(!response.ok)throw Error('Server returned '+response.status);
+  const stream=response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer='',ended=false;
+  while(true){
+   const {done,value}=await stream.read();
+   if(done)break;
+   const lines=(buffer+value).split('\n');buffer=lines.pop();
+   for(const line of lines){
+    const event=JSON.parse(line);
+    updateLive(event);
+    ended=event.kind==='paused'||event.kind==='finished';
+   }
+  }
+  if(!ended)throw Error('Event stream closed before the run finished.');
+ }catch(err){
+  $('#status').textContent='Run stopped';$('#phase').textContent='Execution error';
+  $('#result').textContent=err.message;
+ }finally{lockControls(false)}
+}
+$('#run').onclick=()=>runLive();
+$('#approve').onclick=()=>runLive('approve');
+$('#reject').onclick=()=>runLive('reject');
+$('#leave').onclick=()=>{
+ const view=live.view;live=null;toggleViewer(false);lockControls(false);
+ $('#status').textContent='Ready to run';show(view);
+};
+
 show(0);
 </script>
 </body>
