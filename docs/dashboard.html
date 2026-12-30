@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Control room · Graph Harness</title>
+<style>
+:root{color-scheme:dark;--bg:#0a1018;--panel:#101a26;--line:#263546;--light:#eaf2fa;--muted:#97aabd;--green:#57e0bc;--blue:#6dbaff;--amber:#ffbf67;--red:#ff8e82;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;color:var(--light);background:var(--bg);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main,header>div{width:min(1560px,96%);margin:auto}
+header{border-bottom:1px solid var(--line);background:#0f1823}
+.flex,header>div,.actions,.legend,.panelhead,.title,.split{display:flex;align-items:center;gap:12px}
+header>div,.panelhead,.title,.split{justify-content:space-between}
+header>div{height:56px}.brand{font-size:17px;font-weight:680;letter-spacing:-.55px}
+a{color:#bcd0e4;text-decoration:none}a:hover{text-decoration:underline}
+button,select{font:inherit;font-size:13px;font-weight:550;color:inherit;background:#192738;border:1px solid #34475c;border-radius:6px;padding:8px 13px;cursor:pointer}
+button:enabled:hover,select:hover{border-color:var(--green);filter:brightness(1.12)}
+button:disabled{opacity:.42;cursor:default}
+button.primary{background:var(--green);border-color:var(--green);color:#081d1b;font-weight:680}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+small,.micro,.status,.metric span,time,.tag{font:11px/1.45 var(--mono);color:var(--muted);letter-spacing:.4px}
+.micro,.status,.metric span,.tag{text-transform:uppercase;letter-spacing:1px}
+h1,h2,h3,p{margin:0}h1{font-size:29px;letter-spacing:-1px}h2{font-size:15px;letter-spacing:-.25px}h3{font-size:15px;font-weight:620}
+.title{padding:18px 0 15px}.title p{color:var(--muted);font-size:13px}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin-right:6px}
+#connection{color:var(--amber)}#connection.online{color:var(--green)}#connection.online .dot{box-shadow:0 0 9px #57e0bc85}
+.metrics,.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.metrics{display:grid;grid-template-columns:repeat(5,1fr);padding:13px 0;margin-bottom:14px}
+.metric{padding:0 20px;border-left:1px solid var(--line);min-width:0}
+.metric:first-child{border:0}.metric b{display:block;font:550 27px/1.25 var(--mono);letter-spacing:-1px;margin-top:3px;font-variant-numeric:tabular-nums}
+.metric:nth-child(1) b,.metric:nth-child(2) b{color:var(--blue)}.metric:nth-child(3) b{color:var(--green)}.metric:nth-child(4) b{color:var(--amber)}
+.grid{display:grid;grid-template-columns:minmax(0,2.65fr) minmax(318px,1fr);gap:14px;align-items:stretch}
+.panelhead{padding:12px 16px;border-bottom:1px solid var(--line);background:#14202d}
+.legend{font-size:11px;color:var(--muted);flex-wrap:wrap}.legend span{white-space:nowrap}
+.working{color:var(--blue)}.done{color:var(--green)}.alert{color:var(--amber)}.fault{color:var(--red)}.idle{color:var(--muted)}
+#lines{display:flex;flex-direction:column}
+.unit{display:grid;grid-template-columns:180px minmax(0,1fr);border-bottom:1px solid var(--line)}
+.unit:last-child{border:0}
+.identity{padding:15px 8px 15px 16px;display:flex;flex-direction:column;justify-content:center;gap:5px}
+.identity button{padding:4px 10px;font:12px var(--mono)}
+.identity h3{line-height:1.25}.identity small{font-size:11px}
+.schematic{display:flex;flex-direction:column;justify-content:center;padding:4px 14px 6px;background:radial-gradient(#213142 0.85px,transparent 1px) 0 0/15px 15px;min-width:0}
+svg.map{width:100%;display:block;height:auto;max-height:126px;overflow:visible}
+.unit[data-example=research] svg{max-height:172px}
+.map text{fill:#c5d3e2;font-size:13px;font-weight:520;text-anchor:middle;paint-order:stroke;stroke:var(--panel);stroke-width:4px;stroke-linejoin:round}
+.pipe{stroke:#364b60;stroke-width:3;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.pipe.past{stroke:#338875}.pipe.hot{stroke:var(--blue);stroke-dasharray:8 8;animation:move .62s linear infinite}
+@keyframes move{to{stroke-dashoffset:-32}}
+@media(prefers-reduced-motion:reduce){.pipe.hot{animation:none}}
+.lamp{fill:#162738;stroke:#496077;stroke-width:2}.state{fill:#76889a}
+g.done .lamp{stroke:var(--green);fill:#153b36}g.done path{stroke:var(--green);stroke-width:2.3;fill:none}
+g.working .lamp,g.alert .lamp,g.fault .lamp{fill:var(--panel);stroke:currentColor;stroke-width:3;filter:drop-shadow(0 0 5px currentColor)}
+g.working .state,g.alert .state,g.fault .state{fill:currentColor}
+g.working text,g.alert text,g.fault text,g.done text{fill:currentColor}
+.readout{font:12px var(--mono);color:#afc2d5;display:flex;gap:8px;align-items:center;justify-content:space-between;margin:0 0 3px;flex-wrap:wrap}
+.readout span{background:var(--panel);padding:2px 4px}
+aside{display:grid;grid-template-rows:auto auto minmax(180px,1fr);gap:14px;min-width:0}
+#phases{padding:12px 16px;display:grid;gap:10px}
+.phase{display:grid;grid-template-columns:78px 1fr 20px;gap:10px;align-items:center;font-size:13px;color:#bfd0df}
+.rail{display:flex;gap:4px;height:12px}.rail i{flex:1;background:#293a4b;border-radius:2px}.rail i.on{background:var(--blue);box-shadow:0 0 9px #60abff4d}
+.phase b{font:14px var(--mono);text-align:right}
+#reviews{padding:12px 16px;font-size:13px;color:#c1d1df}
+.request+.request{margin-top:10px;border-top:1px solid var(--line);padding-top:10px}
+.request .flex{margin-top:10px}.request button{padding:6px 13px}
+#feed{display:flex;flex-direction:column}#log{contain:size;height:0;flex:1 1 0px;overflow:auto;min-height:120px;scrollbar-width:thin;padding:3px 14px}
+.entry{display:grid;grid-template-columns:64px 68px minmax(0,1fr);gap:5px;align-items:baseline;border-bottom:1px solid #21303f;font-size:12px;padding:7px 0;overflow-wrap:anywhere}
+.entry time{font-size:10.5px}.entry b{font-size:11px;font-weight:600}.entry span{color:#cedce8}
+.empty{color:var(--muted);font-size:13px;padding:12px 0}
+footer{font-size:12px;color:var(--muted);padding:14px 0 20px}
+#notice{color:var(--amber);padding-bottom:10px}
+[hidden]{display:none!important}
+@media(min-width:1100px) and (max-height:840px){
+ header>div{height:46px}.title{padding:9px 0}.title h1{font-size:24px}
+ .metrics{padding:8px 0;margin-bottom:10px}.metric b{font-size:22px}.panelhead{padding:9px 14px}
+ .identity{padding:9px 8px 9px 14px}.unit[data-example=research] svg{max-height:135px}svg.map{max-height:91px}
+ .schematic{padding:2px 10px}aside{gap:10px}#phases{gap:6px}
+}
+@media(max-width:1100px){.grid{grid-template-columns:1fr}aside{grid-template-columns:1fr 1fr;grid-template-rows:auto auto}#feed{grid-column:1/-1}#log{min-height:190px}.metric{padding:0 12px}}
+@media(max-width:740px){
+ main,header>div{width:94%}header time,.title p,.brand svg{display:none}
+ .title,.panelhead,.actions{flex-wrap:wrap}.title{padding:12px 0}.title h1{font-size:24px}
+ .actions{gap:8px}.metric{padding:6px 9px}.metric b{font-size:20px}.metric span{font-size:10px}
+ .metrics{grid-template-columns:repeat(3,1fr);padding:4px 0}.metric:nth-child(4){border:0}
+ .unit{grid-template-columns:1fr}.identity{display:flex;flex-direction:row;justify-content:space-between;align-items:center;padding:11px 12px 0}
+ .identity .split{gap:7px}.identity small{display:none}.identity h3{font-size:14px}
+ .schematic{overflow:auto;padding:6px 8px}svg.map{min-width:455px}.map text{font-size:15px}
+ .readout{font-size:11px;position:sticky;left:0}.readout span{padding:0}
+ aside{grid-template-columns:1fr}.brand{font-size:14px}header a{font-size:12px}.status{font-size:10px;letter-spacing:0}
+}
+</style>
+</head>
+<body>
+<header><div><div class="flex brand"><svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="#57e0bc" stroke-width="2"><rect x="2" y="3" width="24" height="22" rx="5"/><path d="M6 15h4l3-8 3 13 3-7h4"/></svg>Graph Harness</div>
+<div class="flex"><a href="agent-flows.html" id="explore">Agent flows ↗</a><span id="connection" class="status"><i class="dot"></i>Connecting</span><time id="clock"></time></div></div></header>
+<main>
+<div class="title"><div><h1>Control room</h1><p>Live LangGraph execution across all examples</p></div>
+<div class="actions"><label for="pace" class="micro">Pace</label><select id="pace"><option value="normal">Guided · 380 ms</option><option value="slow">Slow · 850 ms</option><option value="native">Native speed</option></select><button class="primary" id="all" disabled>▶ Run all</button></div></div>
+<div id="notice" hidden role="alert"></div>
+<section class="metrics" aria-label="Run totals">
+<div class="metric"><span>Running</span><b id="running">0 / 4</b></div>
+<div class="metric"><span>Active workers</span><b id="workers">0</b></div>
+<div class="metric"><span>Verified tasks</span><b id="verified">0 / 10</b></div>
+<div class="metric"><span>Retries</span><b id="retries">0</b></div>
+<div class="metric"><span>Checkpoints</span><b id="saved">0</b></div>
+</section>
+<div class="grid">
+<section class="panel"><div class="panelhead"><h2>Execution map</h2><div class="legend"><span><i class="dot working"></i>Active</span><span><i class="dot done"></i>Complete</span><span><i class="dot alert"></i>Waiting</span><span><i class="dot fault"></i>Failed</span></div></div>
+<div id="lines"></div></section>
+<aside>
+<section class="panel"><div class="panelhead"><h2>Control graph</h2><span class="tag">Active runs</span></div><div id="phases"></div></section>
+<section class="panel"><div class="panelhead"><h2>Human review</h2><span id="waiting" class="tag">0 pending</span></div><div id="reviews" aria-live="polite"></div></section>
+<section class="panel" id="feed"><div class="panelhead"><h2>Event log</h2><select id="filter" aria-label="Filter events"><option value="">All examples</option></select></div><div id="log" tabindex="0"></div></section>
+</aside>
+</div>
+<footer>Each row shows the latest run or a run still in progress. Totals cover the rows shown. Guided and slow modes delay each control phase.</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const names={research:'Research pipeline',patch:'Patch recovery',fallback:'Replan recovery',review:'Human review'};
+const short={research:'Research',patch:'Patch',fallback:'Replan',review:'Review'};
+const labels={gather:'Gather',search_web:'Web',search_docs:'Docs',search_code:'Code',synthesize:'Synthesize',verify:'Verify',draft:'Draft',review:'Review',choice:'Decision',result:'Result',flaky:'Flaky',retry1:'Retry 1',retry2:'Retry 2',patch:'Patch',replan:'Replan',fallback:'Fallback'};
+const phases=['schedule','execute','verify','replan'];
+const cap=s=>s[0].toUpperCase()+s.slice(1);
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const time=ms=>new Date(ms).toTimeString().slice(0,8);
+const count=(list,key)=>list.reduce((n,r)=>n+r[key],0);
+const kinds=Object.keys(names);
+const layouts={
+ research:[['gather',60,70],['search_web',238,18],['search_docs',238,70],['search_code',238,122],['synthesize',419,70],['verify',582,70]],
+ patch:['flaky','retry1','retry2','patch','result'],
+ fallback:['flaky','retry1','retry2','patch','replan','fallback'],
+ review:['draft','review','choice','result']
+};
+let runs={},online=false,rows=[];
+const pending=new Set();
+function diagram(r){
+ const research=r.type==='research',layout=layouts[r.type];
+ const points=research?layout:layout.map((id,i)=>[id,55+524*i/(layout.length-1),33]);
+ const links=research?[[0,1],[0,2],[0,3],[1,4],[2,4],[3,4],[4,5]]:points.slice(1).map((_,i)=>[i,i+1]);
+ const pipes=links.map(([a,b])=>{
+  const [,x,y]=points[a],[id,u,v]=points[b],mid=(x+u)/2;
+  const status=r.states[id];
+  const cls=status==='working'||status==='alert'?'hot':status?'past':'';
+  return `<path class="pipe ${cls}" d="M${x} ${y} H${mid} V${v} H${u-16}"/><path fill="${cls==='hot'?'#6dbaff':cls?'#57e0bc':'#506882'}" d="M${u-23} ${v-5}l8 5-8 5Z"/>`;
+ });
+ const nodes=points.map(([id,x,y])=>{
+  const state=r.states[id]||'idle';
+  return `<g data-node="${id}" class="${state}" transform="translate(${x} ${y})"><title>${labels[id]} · ${state}</title><circle class="lamp" r="12"/>${state==='done'?'<path d="M-6 0l4 4 8-9"/>':'<circle class="state" r="4.5"/>'}<text y="30">${labels[id]}</text></g>`;
+ });
+ return `<svg class="map" role="img" aria-label="${names[r.type]} flow" viewBox="0 0 635 ${research?160:78}">${pipes.join('')}${nodes.join('')}</svg>`;
+}
+function model(id,type,events){
+ const r={id,type,events,phase:'',version:1,states:{},saved:0,retries:0,workers:0,verified:0,total:{research:6,review:2,patch:1,fallback:1}[type],status:'Standby',mode:'idle',summary:'Ready to run'};
+ const workers=new Set(),verified=new Set();
+ let stage='flaky';
+ for(const e of events){
+  const node=e.task==='flaky'?stage:e.task;
+  switch(e.kind){
+   case 'start': case 'resume':
+    r.mode='working';r.status='Starting';
+    if(e.kind==='resume'){r.states.choice='done';r.states.review='working';r.status='Resuming'}
+    break;
+   case 'phase':
+    r.phase=e.phase;r.status=cap(e.phase);
+    if(e.task){workers.add(e.task);r.states[node]='working'}
+    if(e.phase==='replan'){r.states.replan='working';r.summary='Requesting a replacement plan'}
+    break;
+   case 'worker_end':workers.delete(e.task);break;
+   case 'checkpoint':r.saved++;r.checkpoint=e.checkpoint_id;break;
+   case 'transition':
+    r.version=e.version;
+    if(e.state==='executed'){
+     r.states[node]='done';verified.add(e.task);
+     r.summary=labels[node]+' verified';
+    }else if(e.recovery==='retry'){
+     stage='retry'+(++r.retries);r.states[stage]='working';r.summary='Retry '+r.retries+' of 2';
+    }else if(e.recovery==='patch'){
+     stage='patch';r.states.patch='working';r.summary='Timeout raised to 5 seconds';
+    }else if(e.recovery==='replan'&&e.state==='pending'){
+     r.states.replan='done';stage='fallback';r.summary='Fallback plan accepted';
+    }else if(e.state==='failed'&&!e.recovery){
+     r.states[node]='fault';r.summary=e.reason;
+    }
+    break;
+   case 'paused':
+    r.phase='';r.mode='alert';r.status='Paused';r.request=e.request;
+    r.summary='Awaiting a review decision';r.states.review='alert';r.states.choice='alert';workers.clear();break;
+   case 'finished':
+    r.phase='';r.mode=e.completed?'done':'fault';r.status=e.completed?'Complete':'Incomplete';
+    if(e.completed&&type!=='research'&&type!=='fallback')r.states.result='done';
+    r.summary=e.outputs.verify?'Verified '+e.outputs.verify.n+' hits across 3 sources':e.outputs.review?'Decision · '+e.outputs.review:e.outputs.flaky||r.status;
+    workers.clear();break;
+   case 'error':
+    r.phase='';r.mode='fault';r.status='Error';r.summary=e.message;workers.clear();break;
+  }
+ }
+ r.workers=workers.size;r.verified=verified.size;
+ if(workers.size)r.summary=[...workers].map(t=>t==='flaky'?labels[stage]:labels[t]||t).join(' + ')+' running';
+ else if(r.phase==='verify')r.summary='Checking action results';
+ return r;
+}
+function unit(r){
+ const busy=r.mode==='working'||r.mode==='alert'||pending.has(r.type);
+ return `<article class="unit" data-example="${r.type}">
+ <div class="identity"><div class="split"><span class="status ${r.mode}"><i class="dot"></i>${r.status}</span>
+ <button data-run="${r.type}" aria-label="Run ${names[r.type]}" ${busy||!online?'disabled':''}>▶ Run</button></div>
+ <h3>${names[r.type]}</h3><small title="${r.id}">${r.id?'#'+r.id.slice(0,6):'No run'} · Plan v${r.version}</small></div>
+ <div class="schematic">${diagram(r)}<div class="readout"><span>${esc(r.summary)}</span><span title="Latest checkpoint · ${r.checkpoint||'None'}">${r.saved} saves</span></div></div></article>`;
+}
+function log(){
+ const entries=[];
+ for(const r of rows){
+  if($('filter').value&&$('filter').value!==r.type)continue;
+  for(const e of r.events){
+   let msg='',color='idle';
+   if(e.kind==='phase'){msg=cap(e.phase)+(e.task?' · '+e.task:'');color='working'}
+   if(e.kind==='transition'&&(e.recovery||e.state==='executed'||e.state==='failed')){
+    msg=e.recovery?cap(e.recovery)+' · v'+e.version:e.task+' '+e.state;
+    color=e.recovery?'alert':e.state==='failed'?'fault':'done';
+   }
+   if(['paused','finished','error','resume','start'].includes(e.kind)){
+    msg=e.kind==='paused'?'Waiting for review':cap(e.kind);
+    color=e.kind==='paused'?'alert':e.kind==='error'?'fault':'done';
+   }
+   if(msg)entries.push({at:e.at,msg,color,type:r.type});
+  }
+ }
+ entries.reverse().sort((a,b)=>b.at-a.at);
+ $('log').innerHTML=entries.map(e=>`<div class="entry"><time>${time(e.at*1000)}</time><b class="${e.color}">${short[e.type]}</b><span>${esc(e.msg)}</span></div>`).join('')||'<p class="empty">Run an example to see events.</p>';
+}
+function draw(){
+ rows=kinds.flatMap(type=>{
+  const matching=Object.entries(runs).filter(([,r])=>r.example===type);
+  return matching.length?matching.map(([id,r])=>model(id,type,r.events)):[model('',type,[])];
+ });
+ const busy=rows.filter(r=>r.mode==='working'),waiting=rows.filter(r=>r.mode==='alert');
+ $('running').textContent=busy.length+' / '+rows.length;
+ $('workers').textContent=count(rows,'workers');
+ $('verified').textContent=count(rows,'verified')+' / '+count(rows,'total');
+ $('saved').textContent=count(rows,'saved');$('retries').textContent=count(rows,'retries');
+ $('all').disabled=!online||busy.length>0||waiting.length>0||pending.size>0;
+ // Preserve the operator's scroll position and running animations on unchanged rows.
+ const lines=$('lines');
+ for(const [index,row] of rows.entries()){
+  const html=unit(row),old=lines.children[index];
+  if(old?.rendered===html)continue;
+  const left=old?.querySelector('.schematic').scrollLeft||0;
+  if(old)old.outerHTML=html;else lines.insertAdjacentHTML('beforeend',html);
+  lines.children[index].rendered=html;
+  lines.children[index].querySelector('.schematic').scrollLeft=left;
+ }
+ while(lines.children.length>rows.length)lines.lastChild.remove();
+ $('phases').innerHTML=phases.map(phase=>{
+  const n=rows.filter(r=>r.phase===phase).length;
+  return `<div class="phase"><span>${cap(phase)}</span><div class="rail">${rows.map(r=>`<i title="${names[r.type]}" class="${r.phase===phase?'on':''}"></i>`).join('')}</div><b>${n}</b></div>`;
+ }).join('');
+ $('waiting').textContent=waiting.length+' pending';
+ $('waiting').classList.toggle('alert',waiting.length>0);
+ const review=rows.findLast(r=>r.type==='review');
+ const html=waiting.map(r=>`<div class="request">${esc(r.request.draft)} · ${esc(r.request.question)}
+ <div class="flex"><button class="primary" data-answer="approve" data-id="${r.id}" ${!online||pending.has('review')?'disabled':''}>Approve</button><button data-answer="reject" data-id="${r.id}" ${!online||pending.has('review')?'disabled':''}>Reject</button></div></div>`).join('')||(review.mode==='done'?esc(review.summary):'No decision needed.');
+ if($('reviews').dataset.content!==html){$('reviews').innerHTML=html;$('reviews').dataset.content=html}
+ log();
+}
+function report(message){
+ $('notice').hidden=!message;
+ $('notice').textContent=message;
+}
+async function run(type,answer,id){
+ if(!online||pending.has(type))return;
+ pending.add(type);draw();report('');
+ try{
+  const url='/run/'+type+'/'+$('pace').value+(answer?'/'+id+'/'+answer:'');
+  const response=await fetch(url,{method:'POST',headers:{'X-Graph-Harness':'run'}});
+  if(!response.ok)throw Error('Request failed ('+response.status+')');
+  await response.text();
+ }catch(err){report(err.message)}
+ finally{pending.delete(type);draw()}
+}
+$('all').onclick=()=>kinds.forEach(type=>run(type));
+$('lines').onclick=e=>{if(e.target.dataset.run)run(e.target.dataset.run)};
+$('reviews').onclick=e=>{const d=e.target.dataset;if(d.answer)run('review',d.answer,d.id)};
+for(const k of kinds)$('filter').add(new Option(short[k],k));
+$('filter').onchange=log;
+function clock(){$('clock').textContent=time(Date.now())}
+clock();setInterval(clock,1000);draw();
+if(location.protocol==='file:'){
+ $('connection').textContent='Offline';
+ report('Start uv run --extra langgraph python -m examples.live_flows and open http://127.0.0.1:8765/dashboard');
+}else{
+ $('explore').href='/';
+ const stream=new EventSource('/events');
+ stream.onmessage=e=>{
+  online=true;runs=JSON.parse(e.data);$('connection').classList.add('online');
+  $('connection').innerHTML='<i class="dot"></i>Live';draw();
+ };
+ stream.onerror=()=>{
+  online=false;$('connection').classList.remove('online');
+  $('connection').innerHTML='<i class="dot"></i>Reconnecting';draw();
+ };
+}
+</script>
+</body>
+</html>

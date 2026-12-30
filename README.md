@@ -96,6 +96,16 @@ From the repository root with Python 3.10 or later, start the local viewer.
 uv run --extra langgraph python -m examples.live_flows
 ```
 
+Open the [Control room](http://127.0.0.1:8765/dashboard) to monitor all four
+examples together. **Run all** starts them concurrently. The dashboard shows
+worker activity, verified tasks, recovery attempts, SQLite checkpoint writes,
+and review requests. Each control graph indicator corresponds to an example
+row in order. Use the event log filter to focus on one example.
+
+All tabs connected to this server share the dashboard. It shows each
+example's latest run and any older runs still active or waiting. Reloading
+the dashboard preserves the view while the server is running.
+
 Open [Agent flows](http://127.0.0.1:8765/), choose an example and click
 **Run example**. Switch between the task diagram and **Control graph** during
 a run. Blue highlights mark active work, green marks completed work, and the
@@ -104,7 +114,7 @@ trace shows the actual LangGraph callbacks and verifier decisions.
 - **Research** runs three simulated searches concurrently.
 - **Recovery** lets you try a successful patch or force a replan.
 - **Human review** pauses for approval or rejection. Keep the page open to
-  answer. The viewer keeps its review database in a temporary directory
+  answer, or respond in the control room. The viewer keeps its review database in a temporary directory
   until you stop the server with Ctrl+C.
 - **Guided** and **Slow** add a delay at each phase start. Choose **Native
   speed** for unpaced execution. Very fast steps may finish between frames.

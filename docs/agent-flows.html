@@ -84,7 +84,7 @@ nav button{padding:8px 2px;font-size:13px}
 </style>
 </head>
 <body>
-<header><div class="bar"><div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="9" fill="#192735"/><path d="M10 10H19Q26 10 26 18T19 26H10M10 10V26" stroke="#64dcc5" stroke-width="2" fill="none"/><g fill="white"><circle cx="10" cy="10" r="3.5"/><circle cx="10" cy="26" r="3.5"/><circle cx="26" cy="18" r="3.5"/></g></svg>Graph Harness</div><small>LangGraph / Architecture</small></div></header>
+<header><div class="bar"><div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="9" fill="#192735"/><path d="M10 10H19Q26 10 26 18T19 26H10M10 10V26" stroke="#64dcc5" stroke-width="2" fill="none"/><g fill="white"><circle cx="10" cy="10" r="3.5"/><circle cx="10" cy="26" r="3.5"/><circle cx="26" cy="18" r="3.5"/></g></svg>Graph Harness</div><a href="dashboard.html" id="dashboard">Control room ↗</a></div></header>
 <main>
 <h1>Agent flows</h1>
 <p id="intro"></p>
@@ -324,6 +324,7 @@ function updateLive(e){
   if(e.state!=='running')logEvent(e,'v'+e.version+' · '+e.task+' '+(e.recovery||e.state)+(e.reason?' · '+e.reason:''));
  }else if(e.kind==='paused'){
   live.pending=e.run_id;
+  followDecision(e.run_id);
   light(t,['wait'],['review-wait']);
   $('#phase').textContent='Waiting for review';
   $('#result').textContent=e.request.draft+' · '+e.request.question;
@@ -352,6 +353,31 @@ function updateLive(e){
  if(current.now.length&&current.now[0]!==active){active=current.now[0];centerNode()}
  paint();
 }
+// The control room can answer a request while this tab is still paused.
+function followDecision(id){
+ const watcher=new EventSource('/events');
+ live.watcher=watcher;
+ let cursor;
+ watcher.onmessage=message=>{
+  const events=JSON.parse(message.data)[id]?.events;
+  if(!events||live?.pending!==id){watcher.close();return}
+  if(cursor===undefined)cursor=events.findLastIndex(e=>e.kind==='paused')+1;
+  for(const event of events.slice(cursor)){
+   if(event.kind==='resume'){
+    live.resuming=true;
+    $('.answers').hidden=true;
+    $('#status').textContent='● Running';
+    $('#result').textContent='Resumed from the control room';
+   }else if(event.kind==='error'||event.kind==='finished'){
+    watcher.close();live.pending=null;
+    if(event.kind==='finished')updateLive(event);
+    else {$('#status').textContent='Run stopped';$('#result').textContent=event.message}
+    lockControls(false);
+   }else updateLive(event);
+  }
+  cursor=events.length;
+ };
+}
 function toggleViewer(enabled){
  $('.board').classList.toggle('watching',enabled);
  for(const item of ['#feed','#liveSummary','#liveLegend','#leave'])$(item).hidden=!enabled;
@@ -365,6 +391,7 @@ async function runLive(answer){
  const example=$('#example').value,pace=$('#pace').value;
  let url='/run/'+example+'/'+pace;
  if(answer){
+  live.watcher?.close();
   url+='/'+live.pending+'/'+answer;
   live.pending=null;live.resuming=true;
   $('.answers').hidden=true;
@@ -404,10 +431,11 @@ $('#run').onclick=()=>runLive();
 $('#approve').onclick=()=>runLive('approve');
 $('#reject').onclick=()=>runLive('reject');
 $('#leave').onclick=()=>{
- const view=live.view;live=null;toggleViewer(false);lockControls(false);
+ const view=live.view;live.watcher?.close();live=null;toggleViewer(false);lockControls(false);
  $('#status').textContent='Ready to run';show(view);
 };
 
+if(document.documentElement.dataset.live==='on')$('#dashboard').href='/dashboard';
 show(0);
 </script>
 </body>

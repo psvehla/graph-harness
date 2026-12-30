@@ -46,3 +46,26 @@ def test_live_review_resumes_only_review(tmp_path, answer, decision):
     events = collect("review", db, answer)
     assert [e["task"] for e in events if e.get("phase") == "execute"] == ["review"]
     assert events[-1]["outputs"]["review"] == decision
+
+
+def test_monitor_keeps_unfinished_runs_and_claims_review_once():
+    from examples.live_flows import Monitor
+
+    monitor = Monitor()
+    assert monitor.begin("review", "one", None)
+    monitor.record("one", {"kind": "paused"})
+    assert monitor.begin("review", "two", None)
+    assert monitor.begin("review", "one", False)
+    assert not monitor.begin("review", "one", True)
+    revision, data = monitor.snapshot(-1)
+    assert b'"one"' in data and b'"two"' in data
+    monitor.record("one", {"kind": "finished"})
+    _, data = monitor.snapshot(revision)
+    assert b'"one"' not in data and b'"two"' in data
+
+
+def test_checkpoint_and_worker_notifications():
+    events = collect("patch")
+    ids = [e["checkpoint_id"] for e in events if e["kind"] == "checkpoint"]
+    assert ids and len(set(ids)) == len(ids)
+    assert [e["task"] for e in events if e["kind"] == "worker_end"] == ["flaky"] * 4
