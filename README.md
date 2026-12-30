@@ -88,6 +88,10 @@ The paper-to-code map is in [`THEORY.md`](THEORY.md): every construct — the
 tuple `E=(S,U,P,O,∆)`, the ready set `U(S)`, the plan `Π`, the escalation
 invariant — points at the exact function that implements it.
 
+[Explore the interactive agent flows](docs/agent-flows.html) by opening the
+HTML file locally in a browser. Select a node to see its incoming and outgoing
+routes, or step through a control graph or example plan.
+
 ### Optional LangGraph executor
 
 On Python 3.10+, install with `python -m pip install -e ".[langgraph]"`.
