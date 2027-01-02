@@ -26,12 +26,17 @@ langgraph = [
     "langgraph-checkpoint-sqlite>=3,<5; python_version >= '3.10'",
 ]
 
+factory = [
+    "graph-harness[langgraph]; python_version >= '3.10'",
+    "playwright>=1.51,<2; python_version >= '3.10'",
+]
+
 [project.urls]
 Homepage = "https://github.com/Graite0x/graph-harness"
 Source = "https://github.com/Graite0x/graph-harness"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/graph_harness"]
+packages = ["src/graph_harness", "src/graph_factory"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

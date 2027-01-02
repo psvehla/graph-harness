@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Graph Factory</title>
+<style>
+:root{color-scheme:dark;--bg:#101317;--tile:#181c22;--line:#30363d;--text:#f0f2f4;--muted:#a5adb9;--orange:#ffb153;--green:#55dbb2;--red:#ff8279;--mono:ui-monospace,Consolas,monospace}
+*{box-sizing:border-box}body{background:var(--bg);color:var(--text);margin:0;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header,.row,.actions,.title,.node,.legend,.field{display:flex;align-items:center;gap:12px}
+header,.row,.title{justify-content:space-between}
+header{height:62px;padding:0 2.4%;border-bottom:1px solid var(--line);background:#15191e}
+.brand{font-size:20px;font-weight:680;letter-spacing:-.7px}.brand svg{width:33px}
+main{max-width:1800px;margin:auto;padding:20px 2.4% 32px}
+button,input,textarea,select,a{font:inherit;color:inherit}
+button,a,select{padding:8px 13px;border-radius:7px;border:1px solid #3c434e;cursor:pointer;background:#232932;font-weight:570;font-size:13px;text-decoration:none}
+button:hover,a:hover,select:hover{border-color:var(--orange)}
+[hidden]{display:none!important}button:disabled{opacity:.45;cursor:wait}
+.primary{background:var(--orange);border-color:var(--orange);color:#241403;font-weight:680}
+.small,small,time,.tag,.stats b{font:12px/1.5 var(--mono);color:var(--muted)}
+.tag{font-size:11px;letter-spacing:1.1px;text-transform:uppercase}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(22px,2vw,32px);letter-spacing:-1px;line-height:1.25}h2{font-size:15px}h3{font-size:14px;margin:14px 0 6px}p{color:var(--muted);overflow-wrap:anywhere}
+.title{padding:5px 0 18px;flex-wrap:wrap}
+#brief{max-width:860px;margin-top:5px;font-size:13px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#projects{max-width:220px}
+.panel,dialog,.stats{background:var(--tile);border:1px solid var(--line);border-radius:12px;min-width:0}
+.panel>.row,.panel>h2{padding:13px 17px;border-bottom:1px solid var(--line)}
+.stats{display:grid;grid-template-columns:repeat(5,1fr);padding:14px 0;margin-bottom:14px}
+.stats div{padding:0 18px;border-left:1px solid var(--line)}.stats div:first-child{border-left:0}
+.stats b{display:block;font-size:21px;color:var(--text);margin-top:3px}.stats .running{color:var(--orange)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:14px}
+.stack{display:grid;gap:14px;grid-template-rows:auto 1fr;min-width:0}
+.legend{color:var(--muted);font-size:12px}
+i{display:inline-block;width:8px;height:8px;background:currentColor;border-radius:50%;margin-right:5px}
+.running,.retry,.building{color:var(--orange)!important}.done,.released,.connected{color:var(--green)!important}.failed,.error,.blocked{color:var(--red)!important}
+#work{min-height:275px;padding:20px;overflow:auto;background:radial-gradient(#2d333c .8px,transparent 1px) 0 0/15px 15px,#13171c}
+#diagram{position:relative;width:max-content;min-width:100%;display:flex;justify-content:space-between;gap:42px;min-height:235px}
+.column{display:flex;flex-direction:column;gap:12px;justify-content:center;width:143px;z-index:1}
+.node{justify-content:flex-start;gap:6px;padding:11px 9px;border-radius:7px;background:#1b2128;color:#acb5c3;text-align:left;min-height:46px;overflow-wrap:anywhere}
+.node i{flex-shrink:0;margin:0}.node.running,.node.retry{border-color:var(--orange);box-shadow:0 0 16px #ffb15326;background:#30261c}
+.node.done{background:#142c28;border-color:#296e5c}.node.failed{border-color:var(--red)}
+.node[aria-pressed=true]{outline:2px solid #bec9d9;outline-offset:2px}
+#links{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+path.wire{stroke:#46505d;stroke-width:2;fill:none}.wire.done{stroke:#378672}.wire.running{stroke:var(--orange);stroke-dasharray:7 6;animation:move .5s linear infinite}
+@keyframes move{to{stroke-dashoffset:-26}}@media(prefers-reduced-motion:reduce){.wire.running{animation:none}}
+#timeline{padding:9px 16px;border-top:1px solid var(--line);display:flex;align-items:center;gap:10px}
+#timeline input{flex:1;min-width:0}#timeline button{font-size:12px;padding:5px 10px}
+#info{padding:12px 16px;color:var(--muted);font-size:13px;border-top:1px solid var(--line);overflow-wrap:anywhere}
+#info b{color:white}
+#log{overflow:auto;max-height:560px;min-height:140px;padding:0 15px}
+.entry{padding:11px 0;border-bottom:1px solid #292f37;font-size:13px;overflow-wrap:anywhere}.entry b{font-weight:600}.entry p{font-size:12px;margin-top:4px}.entry .row{gap:7px;flex-wrap:wrap}.entry time{font-size:11px}
+nav{display:flex;gap:17px;overflow:auto;padding:0 16px;border-bottom:1px solid var(--line)}
+nav button{background:none;color:var(--muted);padding:12px 0;border:none;border-bottom:2px solid transparent;white-space:nowrap;border-radius:0}
+nav button[aria-pressed=true]{color:var(--orange);border-color:currentColor}
+#report{padding:14px 18px;max-height:420px;overflow:auto;overflow-wrap:anywhere}
+#report li{margin:5px 0;color:#c7ced7}ol,ul{padding-left:20px;margin:6px 0}
+#report h3:first-child{margin-top:0}#report a{display:inline;padding:0;background:none;color:var(--green);border:none;word-break:break-all}
+#notice{padding:13px 16px;margin-bottom:15px;background:#30261c;color:#ffd196;border:1px solid #79522a;border-radius:8px;overflow-wrap:anywhere}
+dialog{width:min(570px,94%);padding:24px}dialog::backdrop{background:#070b11b5;backdrop-filter:blur(4px)}
+textarea{width:100%;resize:vertical;border:1px solid #445060;background:#0f141a;border-radius:8px;padding:14px;margin:12px 0;font-size:15px;min-height:148px}
+input{accent-color:var(--orange)}form p{font-size:13px;margin:10px 0 0}form .row{margin-top:20px}
+.actions{flex-wrap:wrap}.field{gap:6px}footer{margin-top:15px;color:var(--muted);font-size:12px}
+@media(min-width:1350px){.column{width:153px}#diagram{gap:32px}}
+@media(max-width:1050px){.grid{grid-template-columns:1fr}#log{max-height:300px}.stats div{padding:0 9px}}
+@media(max-width:720px){.stats{grid-template-columns:repeat(3,1fr);row-gap:12px}.stats b{font-size:16px}.stats .tag{font-size:10px}.legend{display:none}header{height:auto;flex-wrap:wrap;padding:12px}.brand{font-size:17px}#connection{display:none}.actions{gap:6px}#projects{max-width:175px}.stats div:nth-child(4){border:0}}
+</style>
+</head>
+<body>
+<header>
+<div class="actions brand"><svg viewBox="0 0 36 36" fill="none" aria-hidden="true"><rect x="1" y="1" width="34" height="34" rx="9" fill="#ffb153"/><path stroke="#1c1813" stroke-width="2.4" d="M8 26V14l8 5v-6l8 5V8h4v18zM12 22h3m4 0h3"/></svg>Graph Factory</div>
+<div class="actions"><span class="tag connected" id="connection">● Local</span><select aria-label="Project history" id="projects"></select><button class="primary" id="create">＋ New project</button></div>
+</header>
+<main>
+<div class="title"><div><h1 id="heading">Build a local application</h1><p id="brief">Describe what you need. Watch independent agents plan, build and verify it.</p></div>
+<div class="actions"><button id="resume" hidden>Resume build</button><button id="rebuild" hidden>Build again</button><a id="zip" hidden>Download ZIP</a><a class="primary" target="_blank" rel="noopener" id="launch" hidden>Launch app ↗</a></div></div>
+<div id="notice" role="alert" hidden></div>
+<section class="stats">
+<div><span class="tag">Build state</span><b id="status">Idle</b></div>
+<div><span class="tag">Active agents</span><b id="agents">0</b></div>
+<div><span class="tag">Plan version</span><b id="version">—</b></div>
+<div><span class="tag">Files built</span><b id="files">0</b></div>
+<div><span class="tag">Browser tests</span><b id="checks">—</b></div>
+</section>
+<div class="grid">
+<div class="stack">
+<section class="panel"><div class="row"><h2>Production graph</h2><div class="legend"><span><i class="running"></i>Running</span><span><i class="done"></i>Done</span><span><i class="failed"></i>Failed</span><span><i></i>Queued</span></div></div>
+<div id="work"><div id="diagram"></div></div><div id="info"></div>
+<div id="timeline" hidden><button id="play">▶ Replay</button><input id="seek" type="range" min="1" aria-label="Replay event"><small id="position"></small><button id="latest">Latest</button></div></section>
+<section class="panel"><nav id="tabs"></nav><div id="report"></div></section>
+</div>
+<aside class="panel"><div class="row"><h2>Event stream</h2><span class="tag" id="eventcount"></span></div><div id="log"></div></aside>
+</div>
+<footer>Graph Factory · LangGraph orchestration · Codex agents · SQLite checkpoints · Chrome verification</footer>
+</main>
+<dialog id="dialog"><form id="form">
+<h1>New project</h1>
+<p>Describe a standalone browser app, who will use it and how you’ll know it works. Apps run locally with browser storage, without external services.</p>
+<textarea id="requirement" placeholder="Build a reading list where I can add books, mark them read and filter by status. Remember my books after a reload." minlength="10" maxlength="8000" required aria-label="High-level requirements"></textarea>
+<label class="field"><input type="checkbox" id="web">Allow web research for public technical questions</label>
+<p>Each build uses several signed-in Codex sessions. The brief and generated code go to the model. Keep secrets out of requirements.</p>
+<div class="row"><button id="example" type="button">Use sample brief</button><div class="actions"><button type="button" id="cancel">Cancel</button><button id="submit" class="primary">Start build →</button></div></div>
+<p id="formError" role="alert"></p>
+</form></dialog>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const cap=s=>s[0].toUpperCase()+s.slice(1);
+const list=items=>'<ol>'+items.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ol>';
+const tabs=['Requirements','Research','Plan','Acceptance tests','Review'];
+let projects=[],selected='',tab=0,focus='',current=null,last='',nodes=[],statuses={},cursor=null,timer=null;
+const fixed={
+ analysis:['Analyst','Identify acceptance criteria, assumptions and blockers.'],
+ research:['Research','Investigate domain rules, browser APIs and edge cases.'],
+ plan:['Architect','Define file ownership, dependencies and integration contracts.'],
+ qa:['Test author','Design browser tests independently of implementation.'],
+ build:['Developers','The planner will replace this node with file assignments.'],
+ integration:['Integrate','Combine files in topological order into an isolated local app.'],
+ browser:['Chrome tests','Execute the frozen acceptance scenarios and check for mobile overflow.'],
+ audit:['Reviewer','Check the code and browser evidence against the original requirement.'],
+ verifier:['Verifier','Require passing browser evidence and independent reviewer acceptance.'],
+ release:['Release','Publish the verified app and a source archive.'],
+ patch:['Repair','Repair defects without changing the tests.']
+};
+function visiblePlan(){
+ if(!current)return null;
+ if(cursor===null)return current.plans.at(-1);
+ const versions=current.events.slice(0,cursor).filter(e=>e.node==='plan'&&e.status==='done');
+ return current.plans[versions.length-1];
+}
+function diagram(){
+ const tasks=visiblePlan()?.tasks||[{id:'build',requires:[]}];
+ nodes=[];
+ function add(id,requires,col,scope){
+  const [label,description]=fixed[id]||[id,scope];
+  nodes.push({id,requires,col,label,description});
+ }
+ add('analysis',[],0);add('research',[],0);add('plan',['analysis','research'],1);
+ const lookup=Object.fromEntries(tasks.map(t=>[t.id,t]));
+ function depth(task){return 2+Math.max(0,...task.requires.map(k=>depth(lookup[k])-1))}
+ for(const t of tasks)add(t.id,t.requires.length?t.requires:['plan'],depth(t),t.scope);
+ add('qa',['plan'],2);
+ const end=Math.max(...nodes.map(n=>n.col))+1;
+ add('integration',tasks.map(t=>t.id),end);
+ add('browser',['integration','qa'],end);
+ add('audit',['browser'],end);
+ add('verifier',['audit'],end+1);
+ add('release',['verifier'],end+1);
+ if(statuses.patch)add('patch',['verifier'],end+1);
+ const width=$('work').clientWidth-40;
+ const gap=30,unit=Math.min(154,Math.max(114,(width-gap*(end+1))/(end+2)));
+ const board=$('diagram');
+ board.style.gap=gap+'px';
+ board.innerHTML='<svg id="links"></svg>'+Array.from({length:end+2},(_,col)=>
+  '<div class="column" style="width:'+unit+'px">'+nodes.filter(n=>n.col===col).map(n=>
+   `<button class="node ${statuses[n.id]||''}" data-id="${n.id}"><i></i>${esc(n.label)}</button>`).join('')+'</div>').join('');
+ const choice=nodes.find(n=>n.id===focus)||nodes.find(n=>statuses[n.id]==='running')||nodes.at(-1);
+ describe(choice);
+ requestAnimationFrame(wires);
+}
+function describe(n){
+ for(const b of document.querySelectorAll('.node'))b.setAttribute('aria-pressed',b.dataset.id===n.id);
+ $('info').innerHTML='<b>'+esc(n.label)+'</b> · '+esc(n.description);
+}
+function wires(){
+ const box=$('diagram').getBoundingClientRect(),places={};
+ for(const b of document.querySelectorAll('.node')){
+  const r=b.getBoundingClientRect();
+  places[b.dataset.id]={x:r.left-box.left,y:r.top-box.top,w:r.width,h:r.height};
+ }
+ const lines=[];
+ for(const n of nodes)for(const parent of n.requires){
+  const a=places[parent],b=places[n.id];
+  const x=a.x+a.w,y=a.y+a.h/2,z=b.x,t=b.y+b.h/2;
+  const far=z-x>45;
+  const lane=parent==='qa'?box.height-3:3;
+  const d=far?`M${x} ${y}H${x+9}V${lane}H${z-9}V${t}H${z}`:a.x===b.x?`M${a.x+a.w/2} ${a.y+a.h}V${b.y}`:
+    `M${x} ${y}H${x+14}V${t}H${z}`;
+  lines.push(`<path class="wire ${statuses[n.id]||''}" d="${d}"/>`);
+ }
+ $('links').innerHTML=lines.join('');
+}
+function report(){
+ const p=current;
+ $('tabs').innerHTML=tabs.map((t,i)=>`<button data-tab="${i}" aria-pressed="${i===tab}">${t}</button>`).join('');
+ let html='';
+ if(!p)html='Select New project to submit a requirement.';
+ else if(tab===0){
+  html='<p>'+esc(p.requirement)+'</p>';
+  if(p.brief)html+='<h3>Acceptance criteria</h3>'+list(p.brief.criteria)+'<h3>Assumptions</h3>'+list(p.brief.assumptions)+list(p.brief.blockers);
+ }else if(tab===1&&p.research){
+  html='<h3>Recommendations</h3>'+list(p.research.recommendations)+'<h3>Open questions</h3>'+list(p.research.uncertainties);
+  html+='<h3>Sources</h3>'+(p.research.sources.map(url=>/^https?:\/\//.test(url)?`<p><a href="${esc(url)}" target="_blank" rel="noreferrer">${esc(url)}</a></p>`:esc(url)).join('')||'No external sources cited.');
+ }else if(tab===2){
+  html=p.plans.map((plan,i)=>'<h3>Version '+(i+1)+'</h3>'+plan.tasks.map(t=>
+    '<h3>'+esc(t.id)+' <small>← '+esc(t.requires.join(', ')||'plan')+'</small></h3><p>'+esc(t.scope)+'</p>').join('')+
+    '<details><summary>Interface contract</summary><p>'+esc(plan.interface)+'</p></details>').reverse().join('');
+ }else if(tab===3&&p.tests){
+  html=p.tests.scenarios.map((c,i)=>{
+   const r=p.checks[i];
+   return `<details><summary><b class="${r?r.ok?'done':'failed':''}">${r?r.ok?'Pass':'Fail':'Queued'}</b> · ${esc(c.name)}</summary><p>Criteria ${esc(c.criteria.join(', '))}</p>${list(c.steps.map(s=>[s.action,s.selector,s.value].join(' ')))}<p>${esc(r?.error)}</p></details>`;
+  }).join('');
+ }else if(tab===4&&p.audit){
+  html='<h3>'+esc(cap(p.audit.verdict))+'</h3>'+list(p.audit.evidence)+list(p.audit.issues);
+ }
+ $('report').innerHTML=html||'Waiting for this stage.';
+}
+function draw(){
+ current=projects.find(p=>p.id===selected)||projects[0];
+ const p=current,history=p?.events||[],events=history.slice(0,cursor??history.length),busy=projects.some(p=>p.status==='building');
+ selected=p?.id||'';
+ $('timeline').hidden=!p||busy||!history.length;
+ $('seek').max=history.length;$('seek').value=events.length;
+ $('position').textContent=events.length+' / '+history.length;
+ $('play').textContent=timer?'Ⅱ Pause':'▶ Replay';
+ $('projects').hidden=!p;
+ $('projects').innerHTML=projects.map(q=>`<option value="${q.id}">${esc(q.brief?.title||q.requirement.slice(0,45))} · ${q.id.slice(0,6)}</option>`).join('');
+ $('projects').value=selected;
+ $('create').disabled=busy;
+ $('resume').hidden=busy||!['interrupted','error'].includes(p?.status);
+ $('rebuild').hidden=busy||!p;
+ $('launch').hidden=$('zip').hidden=p?.status!=='released';
+ $('launch').href='/app/'+selected+'/index.html';
+ $('zip').href='/app/'+selected+'/release.zip';
+ if(p){$('heading').textContent=p.brief?.title||'Project '+p.id.slice(0,6);$('brief').textContent=p.requirement}
+ $('status').textContent=cursor===null?cap(p?.status||'idle'):'Replay';$('status').className=p?.status||'';
+ $('notice').hidden=!['error','blocked','interrupted'].includes(p?.status);
+ $('notice').textContent=p?.status==='interrupted'?'Process stopped. Resume from the last saved checkpoint.':events.at(-1)?.detail||'';
+ statuses={};
+ for(const e of events){
+  if(e.status==='resume')for(const key in statuses)if(['running','retry'].includes(statuses[key]))delete statuses[key];
+  if(e.node==='plan'&&e.status==='running')statuses={analysis:'done',research:'done',qa:statuses.qa};
+  statuses[e.node]=e.status;
+ }
+ $('agents').textContent=p?.status==='building'||cursor!==null?Object.values(statuses).filter(s=>s==='running'||s==='retry').length:0;
+ const plan=visiblePlan();
+ $('version').textContent=plan?'v'+(p.plans.indexOf(plan)+1):'—';
+ const tasks=plan?.tasks||[];
+ $('files').textContent=tasks.length?tasks.filter(t=>statuses[t.id]==='done').length+' / '+tasks.length:'—';
+ $('checks').textContent=p?.checks.length?p.checks.filter(c=>c.ok).length+' / '+p.checks.length:'—';
+ if(cursor!==null)$('checks').textContent=events.filter(e=>e.node==='browser'&&e.detail.includes('checks passed')).at(-1)?.detail.split(' ')[0]||'—';
+ $('eventcount').textContent=events.length+' events';
+ $('log').innerHTML=events.slice().reverse().map(e=>`<div class="entry"><div class="row"><b>${esc(e.node)}</b><small class="${esc(e.status)}">${esc(e.status)}</small><time>${new Date(e.time*1000).toTimeString().slice(0,8)}</time></div><p>${esc(e.detail)}</p></div>`).join('')||'<div class="entry">Waiting for a project</div>';
+ diagram();report();
+}
+let loading=false;
+async function refresh(){
+ if(loading)return;
+ loading=true;
+ try{
+  const r=await fetch('/projects');if(!r.ok)throw Error();
+  const text=await r.text();
+  if(text!==last){projects=JSON.parse(text);if(projects.some(p=>p.status==='building'))leaveReplay();draw();last=text}
+  $('connection').textContent='● Local';$('connection').className='tag connected';
+ }catch{$('connection').textContent='Offline';$('connection').className='tag error'}
+ finally{loading=false}
+}
+function pause(){clearInterval(timer);timer=null}
+function leaveReplay(){pause();cursor=null;focus=''}
+$('seek').oninput=()=>{pause();cursor=Number($('seek').value);focus='';draw()};
+$('latest').onclick=()=>{leaveReplay();draw()};
+$('play').onclick=()=>{
+ if(timer){pause();draw();return}
+ focus='';
+ if(cursor===null||cursor>=current.events.length)cursor=1;
+ timer=setInterval(()=>{cursor++;if(cursor>=current.events.length)leaveReplay();draw()},600);
+ draw();
+};
+async function start(body){
+ leaveReplay();
+ $('submit').disabled=true;
+ try{
+  const response=await fetch('/projects',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const result=await response.json();if(!response.ok)throw Error(result.error);
+  $('dialog').close();selected=result.id;last='';focus='';tab=0;await refresh();
+ }catch(e){const el=$('dialog').open?$('formError'):$('notice');el.hidden=false;el.textContent=e.message}
+ finally{$('submit').disabled=false}
+}
+$('projects').onchange=e=>{leaveReplay();selected=e.target.value;focus='';tab=0;draw()};
+$('create').onclick=()=>{$('form').reset();$('formError').textContent='';$('dialog').showModal()};
+$('rebuild').onclick=()=>{$('create').click();$('requirement').value=current.requirement;$('web').checked=current.web};
+$('example').onclick=()=>{$('requirement').value=$('requirement').placeholder};
+$('cancel').onclick=()=>$('dialog').close();
+$('resume').onclick=()=>start({resume:selected});
+$('form').onsubmit=e=>{e.preventDefault();start({requirement:$('requirement').value,web:$('web').checked})};
+$('tabs').onclick=e=>{if(e.target.dataset.tab!==undefined){tab=Number(e.target.dataset.tab);report()}};
+$('diagram').onclick=e=>{const btn=e.target.closest('button');if(btn){focus=btn.dataset.id;describe(nodes.find(n=>n.id===focus))}};
+window.onresize=diagram;refresh();setInterval(refresh,1000);
+</script>
+</body>
+</html>

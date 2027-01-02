@@ -88,6 +88,19 @@ The paper-to-code map is in [`THEORY.md`](THEORY.md): every construct — the
 tuple `E=(S,U,P,O,∆)`, the ready set `U(S)`, the plan `Π`, the escalation
 invariant — points at the exact function that implements it.
 
+## Graph Factory
+
+[Graph Factory](docs/graph-factory.md) uses independent Codex sessions and
+LangGraph to turn a requirements brief into a local browser app. The dashboard
+shows research, the file dependency graph, parallel implementation, acceptance
+tests, recovery and release. Use a signed-in Codex CLI, Chrome and Python 3.10+.
+
+```bash
+uv run --locked --extra factory python -m graph_factory
+```
+
+Open [the factory dashboard](http://127.0.0.1:8787/) and select **New project**.
+
 ### Watch LangGraph run the examples
 
 From the repository root with Python 3.10 or later, start the local viewer.

@@ -19,3 +19,6 @@ dist/
 # Local durable review example
 /review.sqlite
 /review.sqlite-*
+
+# Graph Factory run data
+.graph-factory/
